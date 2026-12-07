@@ -58,16 +58,19 @@ function gxBuildYearSelect() {
     var sel = document.getElementById('gx-yearSelect');
     if (!sel) {
         var anchor = document.getElementById('gx-deptTrigger');
-        if (!anchor) return;
-        var wrap = document.createElement('label');
-        wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin:0 12px 8px 0;font-size:13px;';
-        wrap.appendChild(document.createTextNode('Fiscal year'));
+        var group  = anchor && anchor.closest('.gx-control-group');
+        if (!group) return;
+        var wrap = document.createElement('div');
+        wrap.className = 'gx-control-group';
+        wrap.style.minWidth = '140px';
+        wrap.innerHTML = '<span class="gx-label">Fiscal year</span>';
         sel = document.createElement('select');
         sel.id = 'gx-yearSelect';
-        sel.style.cssText = 'color-scheme:light dark;background:transparent;color:inherit;border:1px solid rgba(128,128,128,.45);border-radius:6px;padding:6px 8px;font:inherit;';
+        sel.setAttribute('aria-label', 'Fiscal year');
+        sel.style.cssText = 'background:var(--bg-input);border:1px solid var(--border);border-radius:8px;' +
+            'padding:10px 14px;min-height:42px;font:inherit;font-size:0.88rem;color:var(--text-primary);cursor:pointer;';
         wrap.appendChild(sel);
-        var host = anchor.parentElement;
-        host.parentElement.insertBefore(wrap, host);
+        group.parentElement.insertBefore(wrap, group);
     }
     sel.innerHTML = '';
     gx.data.years.slice().sort(function(a, b) { return b - a; }).forEach(function(y) {
