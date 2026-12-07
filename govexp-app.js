@@ -8,6 +8,7 @@ var gx = {
     selectedSlicers: new Set(),
     isCombineOn: true,
     selectedBracket: null,
+    selectedYear: null,   // fiscal year start (e.g. 2026); null = most recent
     perCapitaTax: 0
 };
 
@@ -38,10 +39,46 @@ function gxInit() {
 
     gx.data.slicerCats.forEach(function(_, i) { gx.selectedSlicers.add(i); });
 
+    gx.selectedYear = Math.max.apply(null, gx.data.years);
+    gxBuildYearSelect();
     gxBuildBracketSelector();
     gxBuildDeptDropdown();
     gxBuildSlicerDropdown();
     gxSetupEvents();
+}
+
+// ── Year Selector ─────────────────────────────────────────
+// Uses <select id="gx-yearSelect"> if the page has one; otherwise creates it
+// next to the department dropdown. Defaults to the most recent year.
+function gxSelectedYear() {
+    return gx.selectedYear != null ? gx.selectedYear : Math.max.apply(null, gx.data.years);
+}
+
+function gxBuildYearSelect() {
+    var sel = document.getElementById('gx-yearSelect');
+    if (!sel) {
+        var anchor = document.getElementById('gx-deptTrigger');
+        if (!anchor) return;
+        var wrap = document.createElement('label');
+        wrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;margin:0 12px 8px 0;font-size:13px;';
+        wrap.appendChild(document.createTextNode('Fiscal year'));
+        sel = document.createElement('select');
+        sel.id = 'gx-yearSelect';
+        sel.style.cssText = 'color-scheme:light dark;background:transparent;color:inherit;border:1px solid rgba(128,128,128,.45);border-radius:6px;padding:6px 8px;font:inherit;';
+        wrap.appendChild(sel);
+        var host = anchor.parentElement;
+        host.parentElement.insertBefore(wrap, host);
+    }
+    sel.innerHTML = '';
+    gx.data.years.slice().sort(function(a, b) { return b - a; }).forEach(function(y) {
+        sel.add(new Option(y + '-' + String(y + 1).slice(-2), y));
+    });
+    sel.value = gx.selectedYear;
+    sel.addEventListener('change', function() {
+        gx.selectedYear = Number(sel.value);
+        gxUpdateChart();
+        gxUpdateCards();
+    });
 }
 
 // ── Bracket Selector ──────────────────────────────────────
@@ -385,7 +422,7 @@ function gxUpdateChart() {
     }
 
     // Your Share line
-    var latestYIdxChart = gx.data.years.indexOf(sortedYears[sortedYears.length - 1]);
+    var latestYIdxChart = gx.data.years.indexOf(gxSelectedYear());
     var fedTotalLatest  = gxGetTotalFed(latestYIdxChart) || 1;
     var fixedRatio      = gx.perCapitaTax / fedTotalLatest;
     var sharePts = sortedYears.map(function(yr) {
@@ -394,7 +431,7 @@ function gxUpdateChart() {
         return total * fixedRatio;
     });
     datasets.push({
-        type:'line', label:'Your Share (' + (gx.selectedBracket || 'bracket') + ')',
+        type:'line', label:'Your Share (' + (gx.selectedBracket || 'bracket') + ', anchored to FY ' + gxSelectedYear() + ')',
         data:sharePts, borderColor:'#f43f5e', backgroundColor:'transparent',
         borderWidth:2, pointRadius:4, pointBackgroundColor:'#f43f5e', tension:0.3, yAxisID:'y1'
     });
@@ -438,7 +475,8 @@ function gxUpdateCards() {
         return;
     }
 
-    var latestYIdx = sortedYIdxs[sortedYIdxs.length - 1];
+    var wantedIdx  = gx.data.years.indexOf(gxSelectedYear());
+    var latestYIdx = combined[wantedIdx] ? wantedIdx : sortedYIdxs[sortedYIdxs.length - 1];
     var latestAmt  = combined[latestYIdx].total;
     var latestYear = gx.data.years[latestYIdx];
     var fedTotal   = gxGetTotalFed(latestYIdx) || 1;
